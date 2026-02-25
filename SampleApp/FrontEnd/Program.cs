@@ -13,6 +13,15 @@ builder.Services.AddHttpClient<WeatherForecastClient>(c =>
     c.BaseAddress = new(url);
 });
 
+// client used by the security scanning page (same backend as weather)
+builder.Services.AddHttpClient<SecurityScannerClient>(c =>
+{
+    var url = builder.Configuration["WEATHER_URL"] 
+        ?? throw new InvalidOperationException("WEATHER_URL is not set");
+
+    c.BaseAddress = new(url);
+});
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

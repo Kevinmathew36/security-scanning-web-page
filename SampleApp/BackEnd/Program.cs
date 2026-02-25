@@ -1,6 +1,15 @@
 using Microsoft.AspNetCore.OpenApi;
 using Scalar.AspNetCore;
 
+// records used by scanning endpoints
+internal record ScanUrlRequest(string Url);
+internal record ScanCodeRequest(string Code);
+internal record ScanResult(string Message, bool IsThreat);
+internal record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+{
+    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -46,9 +55,37 @@ app.MapGet("/weatherforecast", () =>
 })
 .WithName("GetWeatherForecast");
 
-app.Run();
-
-internal record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+// file upload scanning endpoint
+app.MapPost("/scan/file", async (HttpRequest request) =>
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+    if (!request.HasFormContentType)
+        return Results.BadRequest("Missing form data");
+
+    var form = await request.ReadFormAsync();
+    var file = form.Files.GetFile("file");
+    if (file == null)
+        return Results.BadRequest("No file uploaded");
+
+    // perform a very simple "scan" (placeholder)
+    string message = $"Received {file.FileName} ({file.Length} bytes)";
+    bool threat = false;
+    return Results.Ok(new ScanResult(message, threat));
+});
+
+// URL scanning endpoint
+app.MapPost("/scan/url", (ScanUrlRequest req) =>
+{
+    bool threat = !string.IsNullOrWhiteSpace(req.Url) && req.Url.Contains("malware", StringComparison.OrdinalIgnoreCase);
+    var msg = threat ? "Potential threat detected in URL." : "URL looks safe.";
+    return Results.Ok(new ScanResult(msg, threat));
+});
+
+// code snippet scanning endpoint
+app.MapPost("/scan/code", (ScanCodeRequest req) =>
+{
+    bool threat = !string.IsNullOrWhiteSpace(req.Code) && req.Code.Contains("eval(", StringComparison.OrdinalIgnoreCase);
+    var msg = threat ? "Potential unsafe code detected." : "Code appears safe.";
+    return Results.Ok(new ScanResult(msg, threat));
+});
+
+app.Run();
